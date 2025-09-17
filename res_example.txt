@@ -1,0 +1,174 @@
+# =============================================================================
+# 查询App列表接口 (v2 - 动态过滤版)
+# =============================================================================
+#
+# 这个版本的查询更加强大和灵活。它接受一个单一的 `where` 对象作为变量。
+# 您的客户端代码需要根据用户输入的过滤条件，动态地构建这个 `where` 对象。
+# 这种方法可以完美地实现多个过滤条件的“与” (AND) 逻辑，并且忽略用户未输入的条件。
+#
+# --- Query Variables ---
+#   $limit: Int          (对应 "size", 每页数量)
+#   $offset: Int         (对应 "page", 需要计算: (page - 1) * size)
+#   $where: apps_bool_exp (一个动态构建的过滤条件对象)
+#
+query GetAppsListWithDynamicFilter(
+  $limit: Int = 20, 
+  $offset: Int = 0, 
+  $where: apps_bool_exp = {}
+) {
+  # 获取过滤和分页后的应用列表
+  list: apps(
+    limit: $limit, 
+    offset: $offset, 
+    where: $where, 
+    order_by: {created_at: desc}
+  ) {
+    id
+    appId: app_id
+    appName: app_name
+    remark
+    themeColor: theme_color
+    backgroundColor: background_color
+    bottomMenuActive: bottom_menu_active
+    screenOrientation: screen_orientation
+    preloadEnabled: preload_enabled
+    launchDomain: launch_domain
+    pushTemplateId: push_template_id
+    iconUrl: icon_url
+    isHidden: is_hidden
+    createdAt: created_at
+    updatedAt: updated_at
+    
+    landingConfigs: landing_configs {
+      languageCode: language_code
+      displayName: display_name
+      description
+      landingIconUrl: landing_icon_url
+      companyName: company_name
+      downloadCount: download_count
+      reviewCount: review_count
+      ageRating: age_rating
+      about
+      images
+      popupTextType: popup_text_type
+      popupText: popup_text
+      appScore: app_score
+      score_detail_1
+      score_detail_2
+      score_detail_3
+      score_detail_4
+      score_detail_5
+      reviews(order_by: {created_at: desc}) {
+        avatarUrl: avatar_url
+        authorName: author_name
+        content
+        rating
+      }
+    }
+    
+    promotionDomains: app_promotion_domains {
+      domain_type
+      domain_url
+    }
+
+    tags: app_tags {
+      tag {
+        tagName: tag_name
+      }
+    }
+  }
+  
+  # 获取与过滤条件匹配的应用总数，用于计算总页数
+  total: apps_aggregate(where: $where) {
+    aggregate {
+      count
+    }
+  }
+}
+
+# =============================================================================
+# 如何构建查询变量 (How to Build Query Variables)
+# =============================================================================
+#
+# 您需要在客户端代码中准备一个 `conditions` 数组，然后根据用户输入动态添加条件。
+#
+# --- 基础代码逻辑 (Pseudo-code) ---
+#
+# let conditions = [];
+#
+# // 1. 处理 appName (模糊搜索)
+# if (appName) {
+#   conditions.push({ app_name: { _ilike: `%${appName}%` } });
+# }
+#
+# // 2. 处理 appId (精确搜索)
+# if (appId) {
+#   conditions.push({ app_id: { _eq: appId } });
+# }
+#
+# // 3. 处理 tagID (多选)
+# if (tagID) {
+#   const tagIdArray = tagID.split(',').map(id => parseInt(id.trim())).filter(id => !isNaN(id));
+#   if (tagIdArray.length > 0) {
+#     conditions.push({ app_tags: { tag_id: { _in: tagIdArray } } });
+#   }
+# }
+#
+# // 4. 处理 showHidden
+# if (!showHidden) {
+#   conditions.push({ is_hidden: { _eq: false } });
+# }
+#
+# // 5. 计算分页
+# const page = ... // default 1
+# const size = ... // default 20
+# const limit = size;
+# const offset = (page - 1) * size;
+#
+# // 6. 组合最终的 variables
+# const variables = {
+#   limit: limit,
+#   offset: offset,
+#   where: { _and: conditions }
+# };
+#
+#
+# --- 变量示例 (Variable Examples) ---
+#
+# 1. 场景: 搜索名称包含 "Game" 的应用 (page=1, size=20)
+#
+# {
+#   "limit": 20,
+#   "offset": 0,
+#   "where": {
+#     "_and": [
+#       { "app_name": { "_ilike": "%Game%" } },
+#       { "is_hidden": { "_eq": false } }
+#     ]
+#   }
+# }
+#
+# 2. 场景: 查找 tagID 为 2 或 3，并且显示隐藏的应用 (page=2, size=10)
+#
+# {
+#   "limit": 10,
+#   "offset": 10,
+#   "where": {
+#     "_and": [
+#       { "app_tags": { "tag_id": { "_in": [2, 3] } } }
+#     ]
+#   }
+# }
+#
+# 3. 场景: 仅分页，无任何过滤条件 (获取所有非隐藏app)
+#
+# {
+#   "limit": 20,
+#   "offset": 0,
+#   "where": {
+#      "_and": [
+#        { "is_hidden": { "_eq": false } }
+#      ]
+#   }
+# }
+

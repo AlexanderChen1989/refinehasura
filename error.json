@@ -1,0 +1,11 @@
+{
+  "errors": [
+    {
+      "message": "Not-NULL violation. null value in column \"primary_domain_id\" of relation \"subdomains\" violates not-null constraint",
+      "extensions": {
+        "path": "$.selectionSet.insert_subdomains_one.args.object",
+        "code": "constraint-violation"
+      }
+    }
+  ]
+}

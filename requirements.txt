@@ -1,0 +1,12 @@
+
+目标：实现一个kong网关的请求和返回处理器
+
+上下文：
+* 这个拦截器是用来处理hasura暴露的rest接口的
+* 由于hasura暴露的res接口在做条件无法接收query类型的过滤条件，类似xx=xx的，我希望把xx=xx改成hasura接受的graph查询条件，这里的xx=xxx又有几种情况，确定查询，模糊查询，`,`分割的id号
+* 还有用户需要返回的数据结构是: { code: number; message: string; data: T ｝, 需要把返回的数据包在data里面，同时如何成功message就要是success, 如果不成功，把hasura rest接口的错误数据处理后做message
+
+要求：
+* 拦截请求，一定处理后发给后端服务
+* 拦截返回数据，做一定处理后返回给客户端
+* 能够配置那些url需要拦截处理
